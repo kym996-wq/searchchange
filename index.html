@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>증산중 2-6 자리 배치</title>
+<style>
+  :root { --blue:#4263EB; --blue-3:#EDF2FF; --amber:#F59F00; --amber-1:#FFF3DC; --navy:#1C2747;
+          --bg:#F6F8FC; --line:#E2E8F0; --ink-3:#6B7280; --red:#E03131; --red-1:#FFF0F0; --green:#2F9E44; --green-1:#EBFBEE; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; padding:18px 26px; background:var(--bg); color:var(--navy); overflow:hidden;
+         font-family:'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif; display:flex; flex-direction:column; }
+  [hidden] { display:none !important; }
+  button { font:inherit; font-weight:700; border:0; border-radius:10px; cursor:pointer; }
+  .top { display:flex; align-items:center; gap:14px; }
+  .title { margin:0; font-size:30px; font-weight:800; letter-spacing:-.5px; cursor:default; user-select:none; }
+  .sp { flex:1; }
+  .main { font-size:24px; padding:12px 34px; background:var(--blue); color:#fff; }
+  .main:disabled { opacity:.5; cursor:default; }
+  .sub { font-size:16px; padding:10px 16px; background:#fff; color:var(--navy); border:2px solid var(--line); }
+  .sub.danger { color:var(--red); border-color:#FFC9C9; }
+  #alert { margin:0; }
+  #alert:not(:empty) { align-self:center; margin-top:8px; padding:4px 14px; border-radius:8px; background:var(--amber-1); font-weight:700; font-size:16px; }
+  .stage { flex:1; display:flex; flex-direction:column; gap:12px; margin-top:12px; min-height:0; }
+  .stage.flip { flex-direction:column-reverse; }
+  .desk { align-self:center; width:34%; text-align:center; background:var(--navy); color:#fff; font-weight:700; font-size:18px;
+          padding:7px 0; border-radius:8px; white-space:pre; }
+  #grid { flex:1; display:grid; gap:10px 0; min-height:0; }
+  .seat { display:flex; align-items:center; justify-content:center; min-height:0; overflow:hidden; background:#fff;
+          border:3px solid var(--line); border-radius:10px; font-size:min(var(--fit,34px),clamp(18px,2.6vw,34px)); font-weight:800;
+          word-break:keep-all; white-space:nowrap; cursor:pointer; user-select:none; }
+  .seat.l { border-radius:10px 0 0 10px; }
+  .seat.r { border-radius:0 10px 10px 0; border-left-width:1px; }
+  .seat.fixed { border-color:var(--amber); }
+  .seat.empty { background:transparent; border-style:dashed; }
+  .foot { display:flex; justify-content:space-between; gap:16px; margin-top:8px; font-size:13px; color:var(--ink-3); }
+  .maker { font-weight:700; color:var(--navy); white-space:nowrap; }
+
+  .drawer { position:fixed; top:0; right:0; bottom:0; width:340px; z-index:5; display:none; flex-direction:column; gap:14px;
+            overflow:auto; padding:20px 22px; background:#fff; box-shadow:-6px 0 20px rgba(0,0,0,.12); }
+  .drawer.open { display:flex; }
+  .dh { display:flex; align-items:center; justify-content:space-between; }
+  .drawer h3 { margin:0; font-size:20px; }
+  .drawer label { display:flex; flex-direction:column; gap:4px; font-size:14px; font-weight:700; }
+  .drawer .row2 { display:flex; gap:12px; }
+  .drawer input[type=number] { width:80px; font:inherit; font-size:18px; padding:4px 8px; border:1px solid var(--line); border-radius:6px; }
+  .drawer textarea { font:inherit; font-size:14px; height:150px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; resize:vertical; }
+  .drawer .chk { flex-direction:row; align-items:center; gap:8px; font-weight:600; }
+  .note { margin:0; font-size:12.5px; color:var(--ink-3); }
+  .note.warnline { color:#B45309; font-weight:700; }
+
+  .dim { position:fixed; inset:0; z-index:10; display:none; align-items:center; justify-content:center; background:rgba(28,39,71,.45); }
+  .dim.open { display:flex; }
+  .modal { width:760px; max-width:92%; max-height:92vh; overflow:auto; display:flex; flex-direction:column; gap:14px;
+           padding:22px 26px; background:#fff; border-radius:14px; }
+  .mh { display:flex; align-items:center; gap:10px; }
+  .modal h3 { margin:0; font-size:22px; }
+  .tag { font-size:13px; font-weight:800; padding:3px 10px; border-radius:99px; }
+  .tag.apply { background:var(--green-1); color:var(--green); }
+  .tag.random { background:var(--bg); color:var(--ink-3); }
+  .cols { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .box { display:flex; flex-direction:column; gap:10px; padding:12px 14px; border:2px solid var(--line); border-radius:12px; }
+  .box.same { border-color:#BAC8FF; background:var(--blue-3); }
+  .box.apart { border-color:#FFC9C9; background:var(--red-1); }
+  .box h4 { margin:0; font-size:16px; }
+  .box .d { margin:-6px 0 0; font-size:12.5px; color:var(--ink-3); }
+  .add { display:flex; gap:6px; align-items:center; }
+  .add select { max-width:40%; font:inherit; font-size:15px; padding:4px 6px; border:1px solid var(--line); border-radius:6px; }
+  .add button { font-size:14px; padding:6px 12px; background:var(--navy); color:#fff; border-radius:8px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { display:inline-flex; align-items:center; gap:4px; padding:4px 6px 4px 10px; background:#fff; border:1px solid var(--line);
+          border-radius:99px; font-size:15px; font-weight:700; }
+  .chip.gone { opacity:.45; }
+  .chip button { padding:0 4px; background:none; color:var(--ink-3); font-size:14px; }
+  .tmsg { margin:0; min-height:1em; font-size:14px; font-weight:700; color:var(--red); }
+  .warn { padding:8px 12px; background:var(--amber-1); border-radius:8px; font-size:14px; font-weight:600; }
+  .keys { padding-top:10px; border-top:1px dashed var(--line); font-size:13px; color:var(--ink-3); }
+  .keys code { padding:1px 6px; background:var(--bg); border-radius:4px; color:var(--navy); font-weight:700; }
+
+  @media print {
+    .top button, .drawer, .dim, .foot, #alert { display:none !important; }
+    html, body { height:auto; }
+    body { overflow:visible; padding:0; background:#fff; }
+    .stage { min-height:85vh; }
+    .desk { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1 class="title" id="title">증산중 2-6 자리 배치</h1>
+  <div class="sp"></div>
+  <button class="sub" id="gear" type="button">⚙ 설정</button>
+  <button class="main" id="shuffle" type="button">자리 섞기</button>
+</div>
+<p id="alert" role="status"></p>
+<div class="stage" id="stage">
+  <div class="desk" id="desk">교 탁</div>
+  <div id="grid"></div>
+</div>
+<div class="foot"><span>자리를 누르면 고정(노란 테두리) · 고정 자리는 섞어도 그대로 · 이 브라우저에만 저장됩니다</span><span class="maker">제작자: 호성T</span></div>
+
+<aside class="drawer" id="drawer" aria-label="설정">
+  <div class="dh"><h3>설정</h3><button class="sub" id="closeDrawer" type="button">닫기</button></div>
+  <div class="row2">
+    <label>줄 <input id="rows" type="number" min="1" max="8"></label>
+    <label>열 <input id="cols" type="number" min="1" max="12"></label>
+  </div>
+  <label class="chk"><input id="pairs" type="checkbox"> 짝꿍 책상 (두 자리씩 붙이기)</label>
+  <label>이름 (한 줄에 한 명 · 번호만 써도 됩니다)<textarea id="names"></textarea></label>
+  <p class="note warnline" id="dupWarn" hidden>같은 이름이 있습니다 — 구별해 적어 주세요 (예: 김민준A)</p>
+  <label class="chk"><input id="flip" type="checkbox"> 교사 시점으로 뒤집기 (교탁이 아래로)</label>
+  <button class="sub" id="print" type="button">인쇄</button>
+  <button class="sub danger" id="clearAll" type="button">전체 지우기</button>
+  <p class="note">공용 PC에서는 쓰고 나서 전체 지우기를 눌러 주세요.</p>
+</aside>
+
+<div class="dim" id="dim">
+  <div class="modal" role="dialog" aria-label="교사 모드">
+    <div class="mh"><h3>교사 모드</h3><span class="tag" id="mtag"></span><div class="sp"></div><button class="sub" id="closeModal" type="button">닫기 (Esc)</button></div>
+    <div class="cols">
+      <div class="box same">
+        <h4>짝으로 앉힐 학생</h4>
+        <p class="d" id="togDesc"></p>
+        <div class="add"><select id="togA"></select> + <select id="togB"></select><button type="button" id="togAdd">추가</button></div>
+        <div class="chips" id="togList"></div>
+      </div>
+      <div class="box apart">
+        <h4>떨어뜨릴 학생</h4>
+        <p class="d">짝도, 앞뒤 · 옆 자리도 안 됩니다</p>
+        <div class="add"><select id="aptA"></select> + <select id="aptB"></select><button type="button" id="aptAdd">추가</button></div>
+        <div class="chips" id="aptList"></div>
+      </div>
+    </div>
+    <p class="tmsg" id="tmsg" role="status"></p>
+    <div class="warn" id="unmet" hidden></div>
+    <div class="keys">숨은 키: <code>1203</code> = 반영 ↔ 완전 랜덤 바꾸기 — 반영이면 ‘교 탁’, 완전 랜덤이면 ‘교탁’ · 한글 입력 상태로 쳐도 됩니다</div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'seat-app';
+const DEFAULT_NAMES = Array.from({ length: 30 }, (_, i) => String(i + 1)).join('\n');
+const fresh = () => ({ rows: 5, cols: 6, pairs: true, names: DEFAULT_NAMES, flip: false,
+  assign: [], fixed: [], together: [], apart: [], mode: 'apply', unmet: [] });
+let S = fresh();
+let busy = false;
+
+const lines = t => t.split('\n').map(s => s.trim()).filter(Boolean);
+const roster = () => lines(S.names);
+const N = () => S.rows * S.cols;
+const pos = i => [Math.floor(i / S.cols), i % S.cols];
+const samePair = (p, x, y) => (p[0] === x && p[1] === y) || (p[0] === y && p[1] === x);
+const clamp = (v, lo, hi, d) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d;
+
+// 짝: 짝꿍 책상이면 같은 줄 · 같은 책상(열 // 2), 아니면 같은 줄 바로 옆
+function isMate(i, j) {
+  if (i === j) return false;
+  const [r1, c1] = pos(i), [r2, c2] = pos(j);
+  if (r1 !== r2) return false;
+  return S.pairs ? Math.floor(c1 / 2) === Math.floor(c2 / 2) : Math.abs(c1 - c2) === 1;
+}
+// 앞뒤 · 옆 인접(통로 건너 바로 옆 포함, 대각선 제외)
+function isNear(i, j) {
+  const [r1, c1] = pos(i), [r2, c2] = pos(j);
+  return Math.abs(r1 - r2) + Math.abs(c1 - c2) === 1;
+}
+function mates(i) { const out = []; for (let j = 0; j < N(); j++) if (isMate(i, j)) out.push(j); return out; }
+function shuffled(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+// ---------- 저장 ----------
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function valid(s) {
+  const pair = p => Array.isArray(p) && p.length === 2 && p.every(x => typeof x === 'string');
+  return !!s && typeof s === 'object'
+    && Number.isInteger(s.rows) && s.rows >= 1 && s.rows <= 8
+    && Number.isInteger(s.cols) && s.cols >= 1 && s.cols <= 12
+    && typeof s.pairs === 'boolean' && typeof s.names === 'string' && typeof s.flip === 'boolean'
+    && Array.isArray(s.assign) && s.assign.every(x => typeof x === 'string')
+    && Array.isArray(s.fixed) && s.fixed.every(Number.isInteger)
+    && Array.isArray(s.together) && s.together.every(pair)
+    && Array.isArray(s.apart) && s.apart.every(pair)
+    && (s.mode === 'apply' || s.mode === 'random')
+    && Array.isArray(s.unmet) && s.unmet.every(u => u && typeof u.a === 'string' && typeof u.b === 'string');
+}
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (valid(s)) return s; } catch (e) {}
+  return null;
+}
+
+// ---------- 명단 · 크기가 바뀐 뒤 정리 ----------
+function tidy(keepUnmet) {
+  const n = N(), left = new Map();
+  roster().forEach(x => left.set(x, (left.get(x) || 0) + 1));
+  S.assign = S.assign.slice(0, n);
+  while (S.assign.length < n) S.assign.push('');
+  const fixed = new Set(S.fixed.filter(i => i >= 0 && i < n));
+  const all = [...Array(n).keys()];
+  // 고정 자리부터 이름을 챙긴다 — 같은 이름이 잠깐 겹쳐도 고정 학생이 밀려나지 않게
+  [...all.filter(i => fixed.has(i)), ...all.filter(i => !fixed.has(i))].forEach(i => {
+    const x = S.assign[i];
+    if (!x) return;
+    if ((left.get(x) || 0) > 0) { left.set(x, left.get(x) - 1); return; }
+    fixed.delete(i);   // 명단에서 빠진 학생 자리 → 비우고 고정도 푼다 (고정된 빈자리는 그대로)
+    S.assign[i] = '';
+  });
+  S.fixed = [...fixed];
+  for (const [x, k] of left) for (let t = 0; t < k; t++) {   // 아직 자리가 없는 이름은 고정 안 된 빈자리에 순서대로
+    const i = S.assign.findIndex((v, j) => v === '' && !fixed.has(j));
+    if (i < 0) break;
+    S.assign[i] = x;
+  }
+  if (!keepUnmet) S.unmet = [];
+}
+const capacity = () => N() - S.fixed.filter(i => S.assign[i] === '').length;
+
+// ---------- 그리기 ----------
+function render(view) {
+  const a = view || S.assign, n = N();
+  $('desk').textContent = S.mode === 'apply' ? '교 탁' : '교탁';
+  $('stage').classList.toggle('flip', S.flip);
+  const order = [...Array(S.cols).keys()];
+  if (S.flip) order.reverse();
+  const group = c => S.pairs ? Math.floor(c / 2) : c;
+  const tracks = [], track = {};
+  order.forEach((c, k) => {
+    if (k > 0 && group(order[k - 1]) !== group(c)) tracks.push(S.pairs ? '44px' : '18px');
+    tracks.push('1fr'); track[c] = tracks.length;
+  });
+  const g = $('grid'), gaps = tracks.filter(t => t !== '1fr').reduce((s, t) => s + parseInt(t, 10), 0);
+  g.style.gridTemplateColumns = tracks.join(' ');
+  // 글자 크기 상한: 한 자리 너비에 세 글자가 들어가게 (좌우 여백 52px · 통로 · 테두리 몫을 뺀다)
+  g.style.setProperty('--fit', `calc(((100vw - ${52 + gaps}px) / ${S.cols} - 8px) / 3.2)`);
+  g.style.gridTemplateRows = `repeat(${S.rows}, 1fr)`;
+  g.innerHTML = '';
+  for (let i = 0; i < n; i++) {
+    const [r, c] = pos(i), d = document.createElement('div');
+    let side = '';
+    if (S.pairs) { const m = mates(i)[0]; if (m !== undefined) side = track[c] < track[pos(m)[1]] ? ' l' : ' r'; }
+    d.className = 'seat' + side + (S.fixed.includes(i) ? ' fixed' : '') + (a[i] ? '' : ' empty');
+    d.dataset.i = i;
+    d.textContent = a[i] || '';
+    d.style.gridRow = S.flip ? S.rows - r : r + 1;
+    d.style.gridColumn = track[c];
+    g.appendChild(d);
+  }
+  warn(roster());
+  if (!view && $('dim').classList.contains('open')) renderModal();   // 섞는 중 프레임에서는 창을 다시 그리지 않는다
+}
+// 부족 알림 · 같은 이름 경고 (이름 칸을 고치는 중에는 칸의 글자로 바로 보여 준다)
+function warn(names) {
+  const cap = capacity();
+  $('alert').textContent = names.length > cap ? `자리가 부족합니다 (이름 ${names.length}명 · 자리 ${cap}개)` : '';
+  $('dupWarn').hidden = new Set(names).size === names.length;
+}
+
+// ---------- 섞기 ----------
+function violations(a) {
+  const names = new Set(roster()), out = [];
+  for (const [x, y] of S.together) {
+    if (!names.has(x) || !names.has(y)) continue;
+    const i = a.indexOf(x), j = a.indexOf(y);
+    if (i < 0 || j < 0 || !isMate(i, j)) out.push({ kind: 'together', a: x, b: y });
+  }
+  for (const [x, y] of S.apart) {
+    if (!names.has(x) || !names.has(y)) continue;
+    const i = a.indexOf(x), j = a.indexOf(y);
+    if (i >= 0 && j >= 0 && isNear(i, j)) out.push({ kind: 'apart', a: x, b: y });
+  }
+  return out;
+}
+// 짝 자리 목록은 섞기 한 번에 한 번만 만든다: of[i] = i 의 짝 자리들, pairs = [i, j] (i < j)
+function matePairs() {
+  const n = N(), of = Array.from({ length: n }, () => []), pairs = [];
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (isMate(i, j)) { of[i].push(j); if (j > i) pairs.push([i, j]); }
+  return { of, pairs };
+}
+function attempt(useRules, mp) {
+  const n = N(), res = Array(n).fill(null), pool = roster();
+  S.fixed.forEach(i => {
+    res[i] = S.assign[i] || '';
+    if (res[i]) { const k = pool.indexOf(res[i]); if (k >= 0) pool.splice(k, 1); }
+  });
+  if (useRules) {
+    const names = new Set(roster());
+    for (const [x, y] of shuffled(S.together)) {
+      if (!names.has(x) || !names.has(y)) continue;
+      const ix = res.indexOf(x), iy = res.indexOf(y);
+      if (ix >= 0 && iy >= 0) continue;
+      if (ix >= 0 || iy >= 0) {   // 한 명이 고정 자리에 있으면 그 짝 자리에 상대를
+        const anchor = ix >= 0 ? ix : iy, other = ix >= 0 ? y : x, k = pool.indexOf(other);
+        if (k < 0) continue;
+        const spot = shuffled(mp.of[anchor].filter(j => res[j] === null))[0];
+        if (spot !== undefined) { res[spot] = other; pool.splice(k, 1); }
+        continue;
+      }
+      if (pool.indexOf(x) < 0 || pool.indexOf(y) < 0) continue;
+      const spots = mp.pairs.filter(([i, j]) => res[i] === null && res[j] === null);
+      if (!spots.length) continue;
+      const [i, j] = spots[Math.floor(Math.random() * spots.length)], swap = Math.random() < 0.5;
+      res[i] = swap ? y : x; res[j] = swap ? x : y;
+      pool.splice(pool.indexOf(x), 1); pool.splice(pool.indexOf(y), 1);
+    }
+  }
+  const rest = shuffled(pool);
+  shuffled([...Array(n).keys()].filter(i => res[i] === null)).forEach(i => { res[i] = rest.pop() || ''; });
+  return res;
+}
+function arrange() {
+  if (S.mode !== 'apply') return { res: attempt(false), unmet: [] };
+  const mp = matePairs();
+  let best = null, bestV = null;
+  for (let t = 0; t < 3000; t++) {
+    const r = attempt(true, mp), v = violations(r);
+    if (!best || v.length < bestV.length) { best = r; bestV = v; }
+    if (!v.length) break;
+  }
+  return { res: best, unmet: bestV };
+}
+function doShuffle() {
+  if (busy) return;
+  const names = roster(), n = N();
+  if (names.length > capacity()) { render(); return; }
+  const { res, unmet } = arrange();
+  busy = true; $('shuffle').disabled = true;
+  const t0 = Date.now();
+  const timer = setInterval(() => {
+    if (Date.now() - t0 < 800) {
+      render(Array.from({ length: n }, (_, i) =>
+        S.fixed.includes(i) ? S.assign[i] : (names[Math.floor(Math.random() * names.length)] || '')));
+    } else {
+      clearInterval(timer);
+      S.assign = res; S.unmet = unmet;
+      busy = false; $('shuffle').disabled = false;
+      render(); save();
+    }
+  }, 60);
+}
+
+// ---------- 교사 모드 창 ----------
+function chips(id, list) {
+  const box = $(id), names = roster();
+  box.innerHTML = '';
+  list.forEach((p, k) => {
+    const gone = !names.includes(p[0]) || !names.includes(p[1]);
+    const s = document.createElement('span');
+    s.className = 'chip' + (gone ? ' gone' : '');
+    s.textContent = p[0] + ' · ' + p[1] + (gone ? ' (명단에 없음)' : '');
+    const x = document.createElement('button');
+    x.type = 'button'; x.textContent = '✕'; x.title = '삭제';
+    x.addEventListener('click', () => { if (busy) return; list.splice(k, 1); S.unmet = []; save(); renderModal(); });
+    s.appendChild(x); box.appendChild(s);
+  });
+}
+function renderModal() {
+  const names = [...new Set(roster())];
+  $('mtag').textContent = S.mode === 'apply' ? '지금: 반영' : '지금: 완전 랜덤';
+  $('mtag').className = 'tag ' + S.mode;
+  $('togDesc').textContent = S.pairs ? '같은 책상 두 자리에 앉습니다' : '같은 줄 바로 옆자리에 앉습니다';
+  [['togA', 0], ['togB', 1], ['aptA', 0], ['aptB', 1]].forEach(([id, d]) => {
+    const sel = $(id), v = sel.value;
+    sel.innerHTML = '';
+    names.forEach(x => sel.add(new Option(x, x)));
+    if (names.includes(v)) sel.value = v; else if (names[d] !== undefined) sel.value = names[d];
+  });
+  chips('togList', S.together);
+  chips('aptList', S.apart);
+  $('unmet').hidden = !S.unmet.length;
+  $('unmet').textContent = S.unmet.length
+    ? `지난번 섞기에서 조건 ${S.unmet.length}개를 맞추지 못했습니다 (${S.unmet.map(u => u.a + ' · ' + u.b).join(', ')})` : '';
+}
+function addRule(kind) {
+  if (busy) return;
+  const tog = kind === 'together';
+  const a = $(tog ? 'togA' : 'aptA').value, b = $(tog ? 'togB' : 'aptB').value;
+  const mine = tog ? S.together : S.apart, other = tog ? S.apart : S.together;
+  const say = m => { $('tmsg').textContent = m; };
+  if (!a || !b) return say('명단이 비어 있습니다');
+  if (a === b) return say('서로 다른 두 학생을 고르세요');
+  if (mine.some(p => samePair(p, a, b))) return say('이미 있는 조건입니다');
+  if (other.some(p => samePair(p, a, b))) return say(tog ? '떨어뜨릴 학생에 이미 있습니다' : '짝으로 앉힐 학생에 이미 있습니다');
+  if (tog) {
+    const taken = [a, b].find(x => S.together.some(p => p.includes(x)));
+    if (taken) return say(`${taken} 학생은 이미 짝 조건이 있습니다 — 짝 조건은 한 사람에 하나만`);
+  }
+  mine.push([a, b]); S.unmet = []; say(''); save(); renderModal();
+}
+function openModal() { $('tmsg').textContent = ''; renderModal(); $('dim').classList.add('open'); }
+function closeModal() { $('dim').classList.remove('open'); }
+
+// ---------- 숨은 기능 ----------
+let taps = [];
+$('title').addEventListener('click', () => {   // 2초 안에 5번
+  const t = Date.now();
+  taps = taps.filter(x => t - x <= 2000);
+  taps.push(t);
+  if (taps.length >= 5) { taps = []; openModal(); }
+});
+function setMode(m) { if (busy) return; S.mode = m; S.unmet = []; render(); save(); }
+const SECRET = [['teacher', openModal], ['1203', () => setMode(S.mode === 'apply' ? 'random' : 'apply')]];   // 1203 = 반영 ↔ 완전 랜덤 바꾸기
+let buf = '';
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeModal(); $('drawer').classList.remove('open'); buf = ''; return; }
+  if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable]')) return;
+  if (e.repeat) return;
+  const m = /^(?:Key([A-Z])|Digit([0-9])|Numpad([0-9]))$/.exec(e.code);   // 키 위치로 판정 — 한글 입력 상태여도 같다 (숫자는 윗줄 · 숫자판 모두)
+  if (!m || e.ctrlKey || e.altKey || e.metaKey) {
+    if (e.code !== 'ShiftLeft' && e.code !== 'ShiftRight') buf = '';
+    return;
+  }
+  buf = (buf + (m[1] ? m[1].toLowerCase() : (m[2] || m[3]))).slice(-8);
+  for (const [word, act] of SECRET) if (buf.endsWith(word)) { buf = ''; act(); break; }
+});
+
+// ---------- 화면 조작 ----------
+function syncInputs() {
+  $('rows').value = S.rows; $('cols').value = S.cols; $('pairs').checked = S.pairs;
+  $('names').value = S.names; $('flip').checked = S.flip;
+}
+function fromInputs() {
+  S.rows = clamp(parseInt($('rows').value, 10), 1, 8, 5);
+  S.cols = clamp(parseInt($('cols').value, 10), 1, 12, 6);
+  S.pairs = $('pairs').checked;
+  S.names = $('names').value;
+}
+// 이름 · 줄 · 열은 칸을 떠날 때(change) 반영한다 — 입력 중간 상태로 자리가 움직이지 않게
+['rows', 'cols', 'names'].forEach(id => $(id).addEventListener('change', () => { if (busy) return; fromInputs(); tidy(false); syncInputs(); render(); save(); }));
+$('names').addEventListener('input', () => warn(lines($('names').value)));
+$('pairs').addEventListener('change', () => { if (busy) return; fromInputs(); tidy(false); render(); save(); });
+$('flip').addEventListener('change', () => { S.flip = $('flip').checked; render(); save(); });
+$('grid').addEventListener('click', e => {
+  const s = e.target.closest('.seat');
+  if (!s || busy) return;
+  const i = +s.dataset.i, k = S.fixed.indexOf(i);
+  if (k >= 0) S.fixed.splice(k, 1); else S.fixed.push(i);
+  S.unmet = []; render(); save();
+});
+$('shuffle').addEventListener('click', doShuffle);
+$('gear').addEventListener('click', () => $('drawer').classList.toggle('open'));
+$('closeDrawer').addEventListener('click', () => $('drawer').classList.remove('open'));
+$('print').addEventListener('click', () => window.print());
+$('clearAll').addEventListener('click', () => {
+  if (busy || !confirm('저장된 이름 · 자리 · 조건을 모두 지우고 처음 상태로 돌립니다. 계속할까요?')) return;
+  try { localStorage.removeItem(KEY); } catch (e) {}
+  S = fresh(); tidy(true); syncInputs(); render();   // 다시 저장하지 않는다 — 다음 조작 때 저장
+});
+$('closeModal').addEventListener('click', closeModal);
+$('dim').addEventListener('click', e => { if (e.target === $('dim')) closeModal(); });
+$('togAdd').addEventListener('click', () => addRule('together'));
+$('aptAdd').addEventListener('click', () => addRule('apart'));
+
+S = load() || fresh();
+tidy(true); syncInputs(); render();
+</script>
+</body>
+</html>
